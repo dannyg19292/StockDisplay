@@ -53,3 +53,27 @@
 .error {
     color: red;
 }
+
+.stock-section h1 {
+    font-size: 36px;
+    margin: 10px 0;
+}
+
+.stock-section h3 {
+    font-size: 24px;
+    margin-bottom: 5px;
+}
+
+.stock-section p {
+    margin: 12px 0;
+}
+
+.stock-section hr {
+    border: none;
+    border-top: 1px solid #ddd;
+    margin: 20px 0;
+}
+
+.error {
+    color: red;
+}

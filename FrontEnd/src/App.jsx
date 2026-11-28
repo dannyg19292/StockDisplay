@@ -57,16 +57,66 @@ function App() {
                 </section>
 
                 <section className="stock-section">
-                    <h2>Stock Information</h2>
-                    {stockData ? (
+                  <h2>Stock Information</h2>
+
+                  {stockData ? (
                       <div>
-                       <h3>{stockData.symbol}</h3> 
-                       <p>Stock data retrieved successfully!</p>
+                          {(() => {
+                              const dates = Object.keys(stockData.prices).sort().reverse();
+
+                              const latestDate = dates[0];
+                              const latestStock = stockData.prices[latestDate];
+
+                              const previousDate = dates[1];
+                              const previousStock = stockData.prices[previousDate];
+
+                              const close = Number(latestStock['4. close']);
+                              const previousClose = previousStock
+                                  ? Number(previousStock['4. close'])
+                                  : null;
+
+                              const change = previousClose !== null
+                                  ? close - previousClose
+                                  : null;
+
+                              const percentChange = previousClose
+                                  ? (change / previousClose) * 100
+                                  : null;
+
+                              return (
+                                  <div>
+                                      <h3>{stockData.symbol}</h3>
+
+                                      <h1>${close.toFixed(2)}</h1>
+
+                                      <p>Latest available trading date: {latestDate}</p>
+
+                                      {percentChange !== null && (
+                                          <p>
+                                              Daily change: {change >= 0 ? '+' : '-'}${Math.abs(change).toFixed(2)}
+                                              ({change >= 0 ? '+' : ''}{percentChange.toFixed(2)}%)
+                                          </p>
+                                      )}
+
+                                      <hr />
+
+                                      <p>Opening Price: ${Number(latestStock['1. open']).toFixed(2)}</p>
+
+                                      <p>Daily High: ${Number(latestStock['2. high']).toFixed(2)}</p>
+
+                                      <p>Daily Low: ${Number(latestStock['3. low']).toFixed(2)}</p>
+
+                                      <p>Closing Price: ${close.toFixed(2)}</p>
+
+                                      <p>Volume: {Number(latestStock['5. volume']).toLocaleString()}</p>
+                                  </div>
+                              );
+                          })()}
                       </div>
-                    ) : (
+                  ) : (
                       <p>Search for a stock to see its information.</p>
-                    )}
-                </section>
+                  )}
+              </section>
 
                 <section className="chart-section">
                     <h2>Stock Price History</h2>
