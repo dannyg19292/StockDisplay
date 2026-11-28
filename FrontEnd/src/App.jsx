@@ -1,11 +1,78 @@
 import { useState } from 'react';
 import './App.css';
+import { Line } from 'react-chartjs-2';
+import {
+    Chart as ChartJS,
+    CategoryScale,
+    LinearScale,
+    PointElement,
+    LineElement,
+    Title,
+    Tooltip,
+    Legend
+} from 'chart.js';
+
+ChartJS.register(
+    CategoryScale,
+    LinearScale,
+    PointElement,
+    LineElement,
+    Title,
+    Tooltip,
+    Legend
+);
 
 
 function App() {
   const [symbol, setSymbol] = useState('');
   const [stockData, setStockData] = useState(null);
   const [error, setError] = useState('');
+  const chartData = stockData ? {
+    labels: Object.keys(stockData.prices).sort(),
+
+    datasets: [
+      {
+          label: `${stockData.symbol} Closing Price`,
+          data: Object.keys(stockData.prices)
+              .sort()
+              .map(date => Number(stockData.prices[date]['4. close'])),
+
+          borderColor: 'rgb(75, 192, 192)',
+          backgroundColor: 'rgba(75, 192, 192, 0.2)',
+          tension: 0.3
+      }
+    ]
+  } : null;
+  const chartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+
+    plugins: {
+        legend: {
+            display: true
+        },
+        title: {
+            display: true,
+            text: 'Historical Stock Prices'
+        }
+    },
+
+    scales: {
+        x: {
+            title: {
+                display: true,
+                text: 'Date'
+            }
+        },
+        y: {
+            title: {
+                display: true,
+                text: 'Closing Price ($)'
+            }
+        }
+    }
+  };
+
 
   async function searchStock() {
     if (!symbol.trim()) {
@@ -119,8 +186,14 @@ function App() {
               </section>
 
                 <section className="chart-section">
-                    <h2>Stock Price History</h2>
-                    <p>Your stock chart will appear here.</p>
+                    {chartData && (
+                        <div className="chart-container">
+                            <Line
+                                data={chartData}
+                                options={chartOptions}
+                            />
+                        </div>
+                    )}
                 </section>
             </main>
         </div>
