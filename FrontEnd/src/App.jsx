@@ -27,50 +27,116 @@ function App() {
   const [symbol, setSymbol] = useState('');
   const [stockData, setStockData] = useState(null);
   const [error, setError] = useState('');
+  const dates = stockData
+    ? Object.keys(stockData.prices).sort()
+    : [];
+
+  const closingPrices = stockData
+      ? dates.map(date =>
+          Number(stockData.prices[date]['4. close'])
+        )
+      : [];
+
+  const isPositive = closingPrices.length > 1 &&
+      closingPrices[closingPrices.length - 1] >= closingPrices[0];
+
   const chartData = stockData ? {
-    labels: Object.keys(stockData.prices).sort(),
+      labels: dates.map(date => {
+          const [year, month, day] = date.split('-');
+          return new Date(
+              Number(year),
+              Number(month) - 1,
+              Number(day)
+          ).toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric'
+          });
+      }),
 
-    datasets: [
-      {
-          label: `${stockData.symbol} Closing Price`,
-          data: Object.keys(stockData.prices)
-              .sort()
-              .map(date => Number(stockData.prices[date]['4. close'])),
+      datasets: [
+          {
+              label: `${stockData.symbol} Closing Price`,
+              data: closingPrices,
 
-          borderColor: 'rgb(75, 192, 192)',
-          backgroundColor: 'rgba(75, 192, 192, 0.2)',
-          tension: 0.3
-      }
-    ]
+              borderColor: isPositive
+                  ? 'rgb(22, 163, 74)'
+                  : 'rgb(220, 38, 38)',
+
+              backgroundColor: isPositive
+                  ? 'rgba(22, 163, 74, 0.1)'
+                  : 'rgba(220, 38, 38, 0.1)',
+
+              borderWidth: 2.5,
+              pointRadius: 0,
+              pointHoverRadius: 6,
+              tension: 0.3,
+              fill: true
+          }
+      ]
   } : null;
   const chartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
+      responsive: true,
+      maintainAspectRatio: false,
 
-    plugins: {
-        legend: {
-            display: true
-        },
-        title: {
-            display: true,
-            text: 'Historical Stock Prices'
-        }
-    },
+      interaction: {
+          intersect: false,
+          mode: 'index'
+      },
 
-    scales: {
-        x: {
-            title: {
-                display: true,
-                text: 'Date'
-            }
-        },
-        y: {
-            title: {
-                display: true,
-                text: 'Closing Price ($)'
-            }
-        }
-    }
+      plugins: {
+          legend: {
+              display: false
+          },
+
+          title: {
+              display: true,
+              text: `${stockData?.symbol} Stock Price History`,
+              font: {
+                  size: 18,
+                  weight: 'bold'
+              },
+              color: '#333333',
+              padding: 20
+          },
+
+          tooltip: {
+              backgroundColor: '#222222',
+              padding: 12,
+
+              callbacks: {
+                  label: function(context) {
+                      return `Price: $${context.parsed.y.toFixed(2)}`;
+                  }
+              }
+          }
+      },
+
+      scales: {
+          x: {
+              grid: {
+                  display: false
+              },
+              ticks: {
+                  color: '#666666'
+              }
+          },
+
+          y: {
+              beginAtZero: false,
+
+              grid: {
+                  color: '#eeeeee'
+              },
+
+              ticks: {
+                  color: '#666666',
+
+                  callback: function(value) {
+                      return '$' + value;
+                  }
+              }
+          }
+      }
   };
 
 
