@@ -27,9 +27,25 @@ function App() {
   const [symbol, setSymbol] = useState('');
   const [stockData, setStockData] = useState(null);
   const [error, setError] = useState('');
-  const dates = stockData
+  const [timeRange, setTimeRange] = useState('1M');
+  const allDates = stockData
     ? Object.keys(stockData.prices).sort()
     : [];
+
+  const rangeDays = {
+      '1W': 7,
+      '1M': 30,
+      '3M': 90,
+      '6M': 180
+  };
+
+  const filteredDates = allDates.length > 0
+      ? allDates.slice(-rangeDays[timeRange] > -allDates.length
+          ? -rangeDays[timeRange]
+          : undefined)
+      : [];
+
+  const dates = filteredDates;
 
   const closingPrices = stockData
       ? dates.map(date =>
@@ -252,15 +268,32 @@ function App() {
               </section>
 
                 <section className="chart-section">
-                    {chartData && (
-                        <div className="chart-container">
-                            <Line
-                                data={chartData}
-                                options={chartOptions}
-                            />
-                        </div>
-                    )}
-                </section>
+    <h2>Stock Price History</h2>
+
+    <div className="time-range-buttons">
+        {['1W', '1M', '3M', '6M'].map(range => (
+            <button
+                key={range}
+                className={timeRange === range ? 'active' : ''}
+                onClick={() => setTimeRange(range)}
+                disabled={!stockData}
+            >
+                {range}
+            </button>
+        ))}
+    </div>
+
+    {chartData ? (
+        <div className="chart-container">
+            <Line
+                data={chartData}
+                options={chartOptions}
+            />
+        </div>
+    ) : (
+        <p>Search for a stock to view its price history.</p>
+    )}
+</section>
             </main>
         </div>
     );
