@@ -87,12 +87,12 @@ function App() {
             data: closingPrices,
 
             borderColor: isPositive
-              ? 'rgb(22, 163, 74)'
-              : 'rgb(220, 38, 38)',
+              ? 'rgb(74, 222, 128)'
+              : 'rgb(248, 113, 113)',
 
             backgroundColor: isPositive
-              ? 'rgba(22, 163, 74, 0.1)'
-              : 'rgba(220, 38, 38, 0.1)',
+              ? 'rgba(74, 222, 128, 0.12)'
+              : 'rgba(248, 113, 113, 0.12)',
 
             borderWidth: 2.5,
             pointRadius: 0,
@@ -125,12 +125,12 @@ function App() {
           size: 18,
           weight: 'bold'
         },
-        color: '#333333',
+        color: '#f8fafc',
         padding: 20
       },
 
       tooltip: {
-        backgroundColor: '#222222',
+        backgroundColor: '#101827',
         padding: 12,
 
         callbacks: {
@@ -147,7 +147,7 @@ function App() {
           display: false
         },
         ticks: {
-          color: '#666666'
+          color: '#94a3b8'
         }
       },
 
@@ -155,11 +155,11 @@ function App() {
         beginAtZero: false,
 
         grid: {
-          color: '#eeeeee'
+          color: 'rgba(148, 163, 184, 0.15)'
         },
 
         ticks: {
-          color: '#666666',
+          color: '#94a3b8',
 
           callback: function (value) {
             return '$' + value;
@@ -190,65 +190,61 @@ function App() {
 
   useEffect(() => {
     async function loadStockPrices() {
-    if (watchlist.length === 0) {
-      setWatchlistPrices({});
-      return;
-    }
+      if (watchlist.length === 0) {
+        setWatchlistPrices({});
+        return;
+      }
 
-    try {
-      setIsWatchlistLoading(true);
+      try {
+        setIsWatchlistLoading(true);
 
-      const results = [];
+        const results = [];
 
-      for (const symbol of watchlist) {
-        try {
-          const response = await fetch(
-            `/api/stock/${symbol}`
-          );
+        for (const symbol of watchlist) {
+          try {
+            const response = await fetch(`/api/stock/${symbol}`);
+            const data = await response.json();
 
-          const data = await response.json();
-
-          if (!response.ok) {
-            throw new Error(
-              data.error || 'Unable to retrieve stock.'
-            );
-          }
-
-          const dates = Object.keys(data.prices).sort();
-
-          if (dates.length === 0) {
-            throw new Error('No price history available.');
-          }
-
-          const latestDate = dates[dates.length - 1];
-          const previousDate = dates[dates.length - 2];
-
-          const latestPrice = Number(
-            data.prices[latestDate]['4. close']
-          );
-
-          const previousPrice = previousDate
-            ? Number(data.prices[previousDate]['4. close'])
-            : null;
-
-          const change = previousPrice !== null
-            ? latestPrice - previousPrice
-            : null;
-
-          const percentChange = previousPrice
-            ? (change / previousPrice) * 100
-            : null;
-
-          results.push([
-            symbol,
-            {
-              price: latestPrice,
-              change: change,
-              percentChange: percentChange,
-              error: null
+            if (!response.ok) {
+              throw new Error(
+                data.error || 'Unable to retrieve stock.'
+              );
             }
-          ]);
 
+            const dates = Object.keys(data.prices).sort();
+
+            if (dates.length === 0) {
+              throw new Error('No price history available.');
+            }
+
+            const latestDate = dates[dates.length - 1];
+            const previousDate = dates[dates.length - 2];
+
+            const latestPrice = Number(
+              data.prices[latestDate]['4. close']
+            );
+
+            const previousPrice = previousDate
+              ? Number(data.prices[previousDate]['4. close'])
+              : null;
+
+            const change = previousPrice !== null
+              ? latestPrice - previousPrice
+              : null;
+
+            const percentChange = previousPrice
+              ? (change / previousPrice) * 100
+              : null;
+
+            results.push([
+              symbol,
+              {
+                price: latestPrice,
+                change: change,
+                percentChange: percentChange,
+                error: null
+              }
+            ]);
           } catch (error) {
             results.push([
               symbol,
@@ -264,14 +260,13 @@ function App() {
               setTimeout(resolve, 1200)
             );
           }
-      }
+        }
 
-      setWatchlistPrices(Object.fromEntries(results));
-
-    } finally {
+        setWatchlistPrices(Object.fromEntries(results));
+      } finally {
         setIsWatchlistLoading(false);
+      }
     }
-}
 
     loadStockPrices();
   }, [watchlist, watchlistRefresh]);
@@ -368,18 +363,23 @@ function App() {
         <section className="search-section">
           <h2>Search Stocks</h2>
 
-          <input
-            type="text"
-            placeholder="Enter stock symbol (ex: AAPL)"
-            value={symbol}
-            onChange={(event) => setSymbol(event.target.value)}
-          />
+          <div className="search-row">
+            <input
+              type="text"
+              placeholder="Enter stock symbol (ex: AAPL)"
+              value={symbol}
+              onChange={(event) => setSymbol(event.target.value)}
+            />
 
-          <button onClick={searchStock} disabled={isLoading}>
-            {isLoading ? 'Loading...' : 'Search'}
-          </button>
+            <button onClick={searchStock} disabled={isLoading}>
+              {isLoading ? 'Loading...' : 'Search'}
+            </button>
+          </div>
 
-          {isLoading && <p>Retrieving stock information...</p>}
+          {isLoading && (
+            <p className="status-text">Retrieving stock information...</p>
+          )}
+
           {error && <p className="error">{error}</p>}
         </section>
 
@@ -412,44 +412,67 @@ function App() {
 
                 return (
                   <div>
-                    <h3>{stockData.symbol}</h3>
+                    <div className="stock-summary">
+                      <div>
+                        <h3 className="stock-symbol">{stockData.symbol}</h3>
 
-                    <h1>${close.toFixed(2)}</h1>
+                        <h1 className="stock-price">${close.toFixed(2)}</h1>
 
-                    <p>Latest available trading date: {latestDate}</p>
+                        {percentChange !== null && (
+                          <p
+                            className={
+                              change >= 0
+                                ? 'positive-change'
+                                : 'negative-change'
+                            }
+                          >
+                            {change >= 0 ? '+' : '-'}${Math.abs(change).toFixed(2)}
+                            {' ('}
+                            {change >= 0 ? '+' : ''}
+                            {percentChange.toFixed(2)}%
+                            {')'}
+                          </p>
+                        )}
 
-                    {percentChange !== null && (
-                      <p>
-                        Daily change: {change >= 0 ? '+' : '-'}$
-                        {Math.abs(change).toFixed(2)}(
-                        {change >= 0 ? '+' : ''}
-                        {percentChange.toFixed(2)}%)
-                      </p>
-                    )}
+                        <p className="stock-date">
+                          Latest available trading date: {latestDate}
+                        </p>
+                      </div>
 
-                    <hr />
+                      <button onClick={addToWatchlist}>
+                        Add to Watchlist
+                      </button>
+                    </div>
 
-                    <p>
-                      Opening Price: ${Number(latestStock['1. open']).toFixed(2)}
-                    </p>
+                    <div className="stats-grid">
+                      <div className="stat-card">
+                        <span className="stat-label">Opening price</span>
+                        <span className="stat-value">
+                          ${Number(latestStock['1. open']).toFixed(2)}
+                        </span>
+                      </div>
 
-                    <p>
-                      Daily High: ${Number(latestStock['2. high']).toFixed(2)}
-                    </p>
+                      <div className="stat-card">
+                        <span className="stat-label">Daily high</span>
+                        <span className="stat-value">
+                          ${Number(latestStock['2. high']).toFixed(2)}
+                        </span>
+                      </div>
 
-                    <p>
-                      Daily Low: ${Number(latestStock['3. low']).toFixed(2)}
-                    </p>
+                      <div className="stat-card">
+                        <span className="stat-label">Daily low</span>
+                        <span className="stat-value">
+                          ${Number(latestStock['3. low']).toFixed(2)}
+                        </span>
+                      </div>
 
-                    <p>Closing Price: ${close.toFixed(2)}</p>
-
-                    <p>
-                      Volume: {Number(latestStock['5. volume']).toLocaleString()}
-                    </p>
-
-                    <button onClick={addToWatchlist}>
-                      Add to Watchlist
-                    </button>
+                      <div className="stat-card">
+                        <span className="stat-label">Volume</span>
+                        <span className="stat-value">
+                          {Number(latestStock['5. volume']).toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 );
               })()}
@@ -459,102 +482,103 @@ function App() {
           )}
         </section>
 
-        <section className="watchlist-section">
-          <div className="watchlist-header">
-            <h2>My Watchlist</h2>
+        <div className="content-grid">
+          <section className="chart-section">
+            <h2>Stock Price History</h2>
 
-            <button
-              onClick={() => setWatchlistRefresh(prev => prev + 1)}
-              disabled={isWatchlistLoading || watchlist.length === 0}
-            >
-              {isWatchlistLoading ? 'Loading...' : 'Refresh Prices'}
-            </button>
-          </div>
-
-          {watchlistError && <p className="error">{watchlistError}</p>}
-
-          {watchlist.length > 0 ? (
-            <div className="watchlist-items">
-              {watchlist.map(symbol => {
-                const stock = watchlistPrices[symbol];
-
-                return (
-                  <div className="watchlist-item" key={symbol}>
-                    <div className="watchlist-stock">
-                      <h3>{symbol}</h3>
-
-                      {stock ? (
-                        stock.error ? (
-                          <p className="error">{stock.error}</p>
-                        ) : (
-                          <div>
-                            <h3>${stock.price.toFixed(2)}</h3>
-
-                            {stock.percentChange !== null && (
-                              <p
-                                className={
-                                  stock.change >= 0
-                                    ? 'positive-change'
-                                    : 'negative-change'
-                                }
-                              >
-                                {stock.change >= 0 ? '+' : '-'}
-                                ${Math.abs(stock.change).toFixed(2)}
-                                {' ('}
-                                {stock.percentChange >= 0 ? '+' : ''}
-                                {stock.percentChange.toFixed(2)}%
-                                {')'}
-                              </p>
-                            )}
-                          </div>
-                        )
-                      ) : (
-                        <p>Loading price...</p>
-                      )}
-                    </div>
-
-                    <div className="watchlist-actions">
-                      <button onClick={() => setSymbol(symbol)}>
-                        Select
-                      </button>
-
-                      <button onClick={() => removeFromWatchlist(symbol)}>
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="time-range-buttons">
+              {['1W', '1M', '3M', '6M'].map(range => (
+                <button
+                  key={range}
+                  className={timeRange === range ? 'active' : ''}
+                  onClick={() => setTimeRange(range)}
+                  disabled={!stockData}
+                >
+                  {range}
+                </button>
+              ))}
             </div>
-          ) : (
-            <p>Your watchlist is empty. Search for a stock and add it!</p>
-          )}
-        </section>
 
-        <section className="chart-section">
-          <h2>Stock Price History</h2>
+            {chartData ? (
+              <div className="chart-container">
+                <Line data={chartData} options={chartOptions} />
+              </div>
+            ) : (
+              <p>Search for a stock to view its price history.</p>
+            )}
+          </section>
 
-          <div className="time-range-buttons">
-            {['1W', '1M', '3M', '6M'].map(range => (
+          <section className="watchlist-section">
+            <div className="watchlist-header">
+              <h2>My Watchlist</h2>
+
               <button
-                key={range}
-                className={timeRange === range ? 'active' : ''}
-                onClick={() => setTimeRange(range)}
-                disabled={!stockData}
+                onClick={() => setWatchlistRefresh(prev => prev + 1)}
+                disabled={isWatchlistLoading || watchlist.length === 0}
               >
-                {range}
+                {isWatchlistLoading ? 'Loading...' : 'Refresh Prices'}
               </button>
-            ))}
-          </div>
-
-          {chartData ? (
-            <div className="chart-container">
-              <Line data={chartData} options={chartOptions} />
             </div>
-          ) : (
-            <p>Search for a stock to view its price history.</p>
-          )}
-        </section>
+
+            {watchlistError && <p className="error">{watchlistError}</p>}
+
+            {watchlist.length > 0 ? (
+              <div className="watchlist-items">
+                {watchlist.map(symbol => {
+                  const stock = watchlistPrices[symbol];
+
+                  return (
+                    <div className="watchlist-item" key={symbol}>
+                      <div className="watchlist-stock">
+                        <h3>{symbol}</h3>
+
+                        {stock ? (
+                          stock.error ? (
+                            <p className="error">{stock.error}</p>
+                          ) : (
+                            <div className="watchlist-price">
+                              <h3>${stock.price.toFixed(2)}</h3>
+
+                              {stock.percentChange !== null && (
+                                <p
+                                  className={
+                                    stock.change >= 0
+                                      ? 'positive-change'
+                                      : 'negative-change'
+                                  }
+                                >
+                                  {stock.change >= 0 ? '+' : '-'}${Math.abs(stock.change).toFixed(2)}
+                                  {' ('}
+                                  {stock.percentChange >= 0 ? '+' : ''}
+                                  {stock.percentChange.toFixed(2)}%
+                                  {')'}
+                                </p>
+                              )}
+                            </div>
+                          )
+                        ) : (
+                          <p>Loading price...</p>
+                        )}
+                      </div>
+
+                      <div className="watchlist-actions">
+                        <button onClick={() => setSymbol(symbol)}>
+                          Select
+                        </button>
+
+                        <button onClick={() => removeFromWatchlist(symbol)}>
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p>Your watchlist is empty. Search for a stock and add it!</p>
+            )}
+          </section>
+        </div>
       </main>
     </div>
   );
