@@ -28,6 +28,7 @@ function App() {
   const [stockData, setStockData] = useState(null);
   const [error, setError] = useState('');
   const [timeRange, setTimeRange] = useState('1M');
+  const [isLoading, setIsLoading] = useState(false);
   const allDates = stockData
     ? Object.keys(stockData.prices).sort()
     : [];
@@ -163,23 +164,26 @@ function App() {
     }
 
     try {
-        setError('');
+      setIsLoading(true);
+      setError('');
 
-        const response = await fetch(
-            `/api/stock/${symbol.trim().toUpperCase()}`
-        );
+      const response = await fetch(
+        `/api/stock/${symbol.trim().toUpperCase()}`
+      );
 
-        const data = await response.json();
+      const data = await response.json();
 
-        if (!response.ok) {
-            throw new Error(data.error || 'Unable to retrieve stock data.');
-        }
+      if (!response.ok) {
+        throw new Error(data.error || 'Unable to retrieve stock data.');
+      }
 
-        setStockData(data);
+      setStockData(data);
 
     } catch (error) {
-        setStockData(null);
-        setError(error.message);
+      setStockData(null);
+      setError(error.message);
+    } finally {
+      setIsLoading(false);
     }
 }
 
@@ -201,7 +205,8 @@ function App() {
                         onChange={(event) => setSymbol(event.target.value)}
                     />
 
-                    <button onClick={searchStock}>Search</button>
+                    <button onClick={searchStock} disabled={isLoading}>{isLoading ? 'Loading...' : 'Search'}</button>
+                    {isLoading && <p>Retrieving stock information...</p>}
                     {error && <p className="error">{error}</p>}
                 </section>
 
