@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import './App.css';
 import { Line } from 'react-chartjs-2';
+import { useState, useEffect } from 'react';
 import {
     Chart as ChartJS,
     CategoryScale,
@@ -29,6 +29,8 @@ function App() {
   const [error, setError] = useState('');
   const [timeRange, setTimeRange] = useState('1M');
   const [isLoading, setIsLoading] = useState(false);
+  const [watchlist, setWatchlist] = useState([]);
+  const [watchlistError, setWatchlistError] = useState('');
   const allDates = stockData
     ? Object.keys(stockData.prices).sort()
     : [];
@@ -156,6 +158,25 @@ function App() {
       }
   };
 
+  useEffect(() => {
+    async function loadWatchlist() {
+        try {
+            const response = await fetch('/api/watchlist');
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || 'Unable to load watchlist.');
+            }
+
+            setWatchlist(data.symbols);
+
+        } catch (error) {
+            setWatchlistError(error.message);
+        }
+    }
+
+    loadWatchlist();
+}, []);
 
   async function searchStock() {
     if (!symbol.trim()) {
@@ -185,7 +206,66 @@ function App() {
     } finally {
       setIsLoading(false);
     }
-}
+  }
+
+
+  async function addToWatchlist() {
+    if (!stockData) {
+        return;
+    }
+
+    try {
+        setWatchlistError('');
+
+        const response = await fetch('/api/watchlist', {
+            method: 'POST',
+
+            headers: {
+                'Content-Type': 'application/json'
+            },
+
+            body: JSON.stringify({
+                symbol: stockData.symbol
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || 'Unable to add stock.');
+        }
+
+        setWatchlist(data.symbols);
+
+    } catch (error) {
+        setWatchlistError(error.message);
+    }
+  }
+
+  async function removeFromWatchlist(symbol) {
+    try {
+        setWatchlistError('');
+
+        const response = await fetch(
+            `/api/watchlist/${symbol}`,
+            {
+                method: 'DELETE'
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || 'Unable to remove stock.');
+        }
+
+        setWatchlist(data.symbols);
+
+    } catch (error) {
+        setWatchlistError(error.message);
+    }
+  }
+
 
     return (
         <div className="dashboard">
@@ -263,6 +343,9 @@ function App() {
                                       <p>Closing Price: ${close.toFixed(2)}</p>
 
                                       <p>Volume: {Number(latestStock['5. volume']).toLocaleString()}</p>
+                                      <button onClick={addToWatchlist}>
+                                          Add to Watchlist
+                                      </button>
                                   </div>
                               );
                           })()}
@@ -271,7 +354,39 @@ function App() {
                       <p>Search for a stock to see its information.</p>
                   )}
               </section>
+              <section className="watchlist-section">
+                  <h2>My Watchlist</h2>
 
+                  {watchlistError && (
+                      <p className="error">{watchlistError}</p>
+                  )}
+
+                  {watchlist.length > 0 ? (
+                      <div className="watchlist-items">
+                          {watchlist.map(symbol => (
+                              <div className="watchlist-item" key={symbol}>
+                                  <h3>{symbol}</h3>
+
+                                  <button
+                                      onClick={() => {
+                                          setSymbol(symbol);
+                                      }}
+                                  >
+                                      Select
+                                  </button>
+
+                                  <button
+                                      onClick={() => removeFromWatchlist(symbol)}
+                                  >
+                                      Remove
+                                  </button>
+                              </div>
+                          ))}
+                      </div>
+                  ) : (
+                      <p>Your watchlist is empty. Search for a stock and add it!</p>
+                  )}
+              </section>
                 <section className="chart-section">
     <h2>Stock Price History</h2>
 

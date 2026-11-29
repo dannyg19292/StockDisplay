@@ -76,3 +76,8 @@ __pycache__/
 
 # Node dependencies
 node_modules/
+
+# SQLite databases
+*.db
+*.sqlite
+*.sqlite3

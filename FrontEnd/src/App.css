@@ -121,3 +121,36 @@
     opacity: 0.5;
     cursor: not-allowed;
 }
+
+.watchlist-section {
+    margin-top: 30px;
+    padding: 20px;
+    background-color: white;
+    border-radius: 10px;
+}
+
+.watchlist-items {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.watchlist-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid #dddddd;
+    border-radius: 8px;
+}
+
+.watchlist-item h3 {
+    margin-right: auto;
+}
+
+.watchlist-item button {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
