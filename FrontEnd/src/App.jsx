@@ -1,4 +1,5 @@
 import './App.css';
+import Login from './Login';
 import { Line } from 'react-chartjs-2';
 import { useState, useEffect } from 'react';
 import {
@@ -22,7 +23,7 @@ ChartJS.register(
   Legend
 );
 
-function App() {
+function Dashboard({ onLogout }) {
   const [symbol, setSymbol] = useState('');
   const [stockData, setStockData] = useState(null);
   const [error, setError] = useState('');
@@ -355,8 +356,14 @@ function App() {
   return (
     <div className="dashboard">
       <header className="header">
-        <h1>StockDisplay</h1>
-        <p>Stock Market Dashboard</p>
+        <div>
+          <h1>StockDisplay</h1>
+          <p>Stock Market Dashboard</p>
+        </div>
+
+        <button className="logout-button" onClick={onLogout}>
+          Log out
+        </button>
       </header>
 
       <main className="main-content">
@@ -582,6 +589,46 @@ function App() {
       </main>
     </div>
   );
+}
+
+const TOKEN_KEY = 'stockdisplay_jwt';
+
+function readToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function App() {
+  const [token, setToken] = useState(readToken);
+
+  function handleLogin(jwt) {
+    try {
+      localStorage.setItem(TOKEN_KEY, jwt);
+    } catch {
+      // Storage unavailable: the user stays logged in until they refresh.
+    }
+
+    setToken(jwt);
+  }
+
+  function handleLogout() {
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // Nothing to clean up.
+    }
+
+    setToken(null);
+  }
+
+  if (!token) {
+    return <Login onLogin={handleLogin} />;
+  }
+
+  return <Dashboard onLogout={handleLogout} />;
 }
 
 export default App;

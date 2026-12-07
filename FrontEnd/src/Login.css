@@ -1,0 +1,240 @@
+/* Uses the design tokens (--bg, --card, --accent, ...) defined in App.css */
+
+.login-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100vh;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  text-align: left;
+}
+
+/* ---------- Left panel: the one memorable element ---------- */
+
+.login-brand {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .login-page {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+
+  .login-brand {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 64px 56px 0;
+    background-color: var(--card);
+    border-right: 1px solid var(--border);
+  }
+}
+
+.login-tagline {
+  max-width: 14em;
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.login-sparkline {
+  display: block;
+  width: calc(100% + 112px);
+  height: 46%;
+  margin: 0 -56px;
+}
+
+.sparkline-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: sparkline-draw 1.8s ease-out;
+}
+
+.sparkline-area {
+  animation: sparkline-fade 1.8s ease-out;
+}
+
+@keyframes sparkline-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes sparkline-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sparkline-line,
+  .sparkline-area {
+    animation: none;
+  }
+}
+
+/* ---------- Right panel: the form ---------- */
+
+.login-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+}
+
+.login-box {
+  width: 100%;
+  max-width: 380px;
+}
+
+.login-wordmark {
+  margin: 0 0 32px;
+  color: var(--accent-hover);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.login-box h1 {
+  margin: 0 0 24px;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.login-name-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.login-field label {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.login-field input {
+  width: 100%;
+  padding: 12px 14px;
+  background-color: var(--input);
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 15px;
+  outline: none;
+}
+
+.login-field input:focus {
+  border-color: var(--accent);
+}
+
+.login-password {
+  position: relative;
+}
+
+.login-password input {
+  padding-right: 64px;
+}
+
+.login-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  padding: 6px 10px;
+  background: none;
+  color: var(--text-muted);
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-toggle:hover {
+  color: var(--text);
+}
+
+.login-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.login-error {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--negative);
+  background-color: rgba(248, 113, 113, 0.08);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.login-submit {
+  padding: 12px 18px;
+  background-color: var(--accent);
+  color: var(--text);
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-submit:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.login-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.login-switch {
+  margin: 24px 0 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.login-switch button {
+  padding: 0;
+  background: none;
+  color: var(--accent-hover);
+  border: none;
+  font-size: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-switch button:hover {
+  text-decoration: underline;
+}
+
+/* Visible keyboard focus */
+.login-submit:focus-visible,
+.login-toggle:focus-visible,
+.login-switch button:focus-visible,
+.login-field input:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+}

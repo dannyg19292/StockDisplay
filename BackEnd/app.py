@@ -32,20 +32,33 @@ SQL_PATH = os.path.join(BASE_DIR, sql_file)
 def get_user_db():
 	first = not os.path.exists(DB_PATH)
 	conn = sqlite3.connect(DB_PATH)
+	conn.row_factory = sqlite3.Row
 	try:
+		conn.execute("PRAGMA foreign_keys = ON")
 		if first:
 			with open(SQL_PATH, 'r') as f:
 				conn.executescript(f.read())
 			conn.commit()
-		conn.execute("PRAGMA foreign_keys = ON")
 	except Exception:
 		conn.close()
 		raise
 	return conn
 
+def get_token_username(token):
+    payload = verify_jwt(token or "")
+    if not isinstance(payload, dict):
+        return None
+    username = payload.get("username")
+    return username if isinstance(username, str) and username else None
 
+def json_status(status, **extra):
+	return jsonify({"status": status, **extra})
 
-@app.route('/api/stock/<symbol>', methods=['GET'])
+@app.get("/")
+def index():
+    return jsonify({"message": "StockDisplay backend is running"})
+
+@app.route('/api/stock/<symbol>')
 def stock_information(symbol):
     try:
         data = get_stock_data(symbol.upper())
@@ -75,6 +88,10 @@ def add_to_watchlist():
     if not re.match(r"^[A-Z]{1,5}$", symbol):
         return jsonify({"error": "Invalid stock symbol"}), 400
 
+    current_symbols = get_watchlist()
+    if symbol in current_symbols:
+        return jsonify({"error": "Stock is already in your watchlist."}), 409
+
     try:
         add_stock(symbol)
 
@@ -97,174 +114,229 @@ def remove_from_watchlist(symbol):
     })
 
 
-@app.route('/login', methods=['POST'])
+@app.route('/login')
 def login():
 	username = request.form['username']
 	password = request.form['password']
+	if not username or not password:
+		return json_status(2, jwt="NULL")
 	conn = get_user_db()
 	try:
-		cur = conn.cursor()
-		cur.execute("SELECT salt, password_hash FROM users WHERE username = ?", (username,))
-		row = cur.fetchone()
+		row = conn.execute(
+			"SELECT salt, password_hash FROM users WHERE username = ?",
+            (username,)).fetchone()
+		if row and hash_password(password, row["salt"]) == row["password_hash"]:
+			return json_status(1, jwt=make_jwt(username))
+		return json_status(2, jwt="NULL")
+	finally:
 		conn.close()
-		if row and hash_password(password, row[0]) == row[1]:
-			return json.dumps({"status": 1, "jwt": make_jwt(username)})
-		return json.dumps({"status": 2, "jwt": "NULL"})
-	except Exception:
-		conn.close()
-		raise
 
-@app.route('/clear', methods=['GET'])
+@app.get("/clear")
 def clear():
-	# Wipes every account, so it only exists while running in debug mode.
-	if not app.debug:
-		return json.dumps({"status": 2}), 404
-	if os.path.exists(DB_PATH):
-		os.remove(DB_PATH)
-	return json.dumps({"status": 1})
+    # Destructive endpoint: available only when Flask debug mode is active.
+    if not app.debug:
+        return json_status(2), 404
+
+    if os.path.exists(DB_PATH):
+        os.remove(DB_PATH)
+    return json_status(1)
 
 
-@app.route('/create_user', methods=['POST'])
+@app.post("/create_user")
 def create_user():
-	first_name = request.form['first_name']
-	last_name = request.form['last_name']
-	username = request.form['username']
-	email = request.form['email_address']
-	password = request.form['password']
-	salt = secrets.token_hex(16)
+    first_name = request.form.get("first_name", "").strip()
+    last_name = request.form.get("last_name", "").strip()
+    username = request.form.get("username", "").strip()
+    email = request.form.get("email_address", "").strip().lower()
+    password = request.form.get("password", "")
 
-	fail = lambda code: json.dumps({"status": code, "pass_hash": "NULL"})
+    def fail(status):
+        return json_status(status, pass_hash="NULL")
 
-	conn = get_user_db()
-	try:
-		cur = conn.cursor()
+    if not all([first_name, last_name, username, email, password]):
+        return fail(5)
 
-		cur.execute("SELECT 1 FROM users WHERE username = ?", (username,))
-		if cur.fetchone():
-			conn.close()
-			return fail(2)
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        return fail(6)
 
-		cur.execute("SELECT 1 FROM users WHERE email_address = ?", (email,))
-		if cur.fetchone():
-			conn.close()
-			return fail(3)
+    if not valid_password(password, username, first_name, last_name):
+        return fail(4)
 
-		if not valid_password(password, username, first_name, last_name):
-			conn.close()
-			return fail(4)
+    # Generate salt on the server; ignore any salt supplied by the browser.
+    import secrets
+    salt = secrets.token_hex(16)
+    pass_hash = hash_password(password, salt)
 
-		pass_hash = hash_password(password, salt)
-		cur.execute(
-			"INSERT INTO users (first_name, last_name, username, email_address, salt, password_hash) "
-			"VALUES (?, ?, ?, ?, ?, ?)",
-			(first_name, last_name, username, email, salt, pass_hash))
-		cur.execute(
-			"INSERT INTO password_history (username, password_hash) VALUES (?, ?)",
-			(username, pass_hash))
-		conn.commit()
-		conn.close()
-		return json.dumps({"status": 1, "pass_hash": pass_hash})
-	except Exception:
-		conn.close()
-		raise
+    conn = get_user_db()
+    try:
+        existing_username = conn.execute(
+            "SELECT 1 FROM users WHERE username = ?", (username,)
+        ).fetchone()
+        if existing_username:
+            return fail(2)
 
-@app.route('/', methods=(['GET']))
-def index():
-	conn = get_user_db()
-	cursor = conn.cursor()
-	cursor.execute("SELECT * FROM test;")
-	result = cursor.fetchall()
-	conn.close()
+        existing_email = conn.execute(
+            "SELECT 1 FROM users WHERE email_address = ?", (email,)
+        ).fetchone()
+        if existing_email:
+            return fail(3)
 
-	return result
+        cursor = conn.execute(
+            """
+            INSERT INTO users
+                (first_name, last_name, username, email_address, salt, password_hash)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (first_name, last_name, username, email, salt, pass_hash)
+        )
+        user_id = cursor.lastrowid
 
-@app.route('/test_get', methods=(['GET']))
-def test_get():
-	result = request.args.get('numbers')
+        conn.execute(
+            "INSERT INTO password_history (user_id, password_hash) VALUES (?, ?)",
+            (user_id, pass_hash)
+        )
+        conn.commit()
+        return json_status(1, pass_hash=pass_hash)
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        # A concurrent signup may have inserted the username/email after our checks.
+        username_exists = conn.execute(
+            "SELECT 1 FROM users WHERE username = ?", (username,)
+        ).fetchone()
+        return fail(2 if username_exists else 3)
+    finally:
+        conn.close()
 
-	return result
+# @app.route('/', methods=(['GET']))
+# def index():
+# 	conn = get_user_db()
+# 	cursor = conn.cursor()
+# 	cursor.execute("SELECT * FROM test;")
+# 	result = cursor.fetchall()
+# 	conn.close()
 
-@app.route('/test_post', methods=(['POST']))
-def test_post():
-	result = request.form
+# 	return result
 
-	return result
+# @app.route('/test_get', methods=(['GET']))
+# def test_get():
+# 	result = request.args.get('numbers')
 
-@app.route('/view', methods=['POST'])
+# 	return result
+
+# @app.route('/test_post', methods=(['POST']))
+# def test_post():
+# 	result = request.form
+
+# 	return result
+
+@app.post("/view")
 def view():
-	username = verify_jwt(request.form.get('jwt', ''))
-	if username is None:
-		return json.dumps({"status": 2, "data": "NULL"})
-	conn = get_user_db()
-	try:
-		cur = conn.cursor()
-		cur.execute("SELECT username, email_address, first_name, last_name "
-		            "FROM users WHERE username = ?", (username,))
-		row = cur.fetchone()
-		conn.close()
-		if row is None:
-			return json.dumps({"status": 2, "data": "NULL"})
-		return json.dumps({"status": 1, "data": {
-			"username": row[0], "email_address": row[1],
-			"first_name": row[2], "last_name": row[3]}})
-	except Exception:
-		conn.close()
-		raise
+    username = get_token_username(request.form.get("jwt", ""))
+    if username is None:
+        return json_status(2, data="NULL")
 
-@app.route('/update', methods=['POST'])
+    conn = get_user_db()
+    try:
+        row = conn.execute(
+            """
+            SELECT username, email_address, first_name, last_name
+            FROM users WHERE username = ?
+            """,
+            (username,)
+        ).fetchone()
+
+        if row is None:
+            return json_status(2, data="NULL")
+
+        return json_status(1, data={
+            "username": row["username"],
+            "email_address": row["email_address"],
+            "first_name": row["first_name"],
+            "last_name": row["last_name"]
+        })
+    finally:
+        conn.close()
+
+@app.post("/update")
 def update():
-	token_user = verify_jwt(request.form.get('jwt', ''))
-	if token_user is None:
-		return json.dumps({"status": 3})
- 
-	conn = get_user_db()
-	try:
-		cur = conn.cursor()
-		cur.execute("SELECT user_id, first_name, last_name, salt, password_hash "
-		            "FROM users WHERE username = ?", (token_user,))
-		user = cur.fetchone()
-		if user is None:
-			conn.close()
-			return json.dumps({"status": 3})
-		user_id, first, last, salt, cur_hash = user
- 
-		if 'new_username' in request.form:
-			old = request.form.get('username')
-			new = request.form['new_username']
-			if old != token_user:
-				conn.close()
-				return json.dumps({"status": 2})
-			cur.execute("SELECT 1 FROM users WHERE username = ?", (new,))
-			if cur.fetchone():
-				conn.close()
-				return json.dumps({"status": 2})
-			cur.execute("UPDATE users SET username = ? WHERE user_id = ?", (new, user_id))
-			cur.execute("UPDATE password_history SET username = ? WHERE username = ?", (new, old))
-		else:
-			old_pw = request.form.get('password')
-			new_pw = request.form['new_password']
-			if hash_password(old_pw, salt) != cur_hash:
-				conn.close()
-				return json.dumps({"status": 2})
-			if not valid_password(new_pw, token_user, first, last):
-				conn.close()
-				return json.dumps({"status": 2})
-			new_hash = hash_password(new_pw, salt)
-			cur.execute("SELECT 1 FROM password_history WHERE username = ? AND password_hash = ?",
-			            (token_user, new_hash))
-			if cur.fetchone():
-				conn.close()
-				return json.dumps({"status": 2})
-			cur.execute("UPDATE users SET password_hash = ? WHERE user_id = ?", (new_hash, user_id))
-			cur.execute("INSERT INTO password_history (username, password_hash) VALUES (?, ?)",
-			            (token_user, new_hash))
- 
-		conn.commit()
-		conn.close()
-		return json.dumps({"status": 1})
-	except Exception:
-		conn.close()
-		raise
+    token_username = get_token_username(request.form.get("jwt", ""))
+    if token_username is None:
+        return json_status(3)
+
+    conn = get_user_db()
+    try:
+        user = conn.execute(
+            """
+            SELECT user_id, first_name, last_name, salt, password_hash
+            FROM users WHERE username = ?
+            """,
+            (token_username,)
+        ).fetchone()
+
+        if user is None:
+            return json_status(3)
+
+        user_id = user["user_id"]
+        first_name = user["first_name"]
+        last_name = user["last_name"]
+        salt = user["salt"]
+        current_hash = user["password_hash"]
+
+        if "new_username" in request.form:
+            old_username = request.form.get("username", "").strip()
+            new_username = request.form.get("new_username", "").strip()
+
+            if old_username != token_username or not new_username:
+                return json_status(2)
+
+            exists = conn.execute(
+                "SELECT 1 FROM users WHERE username = ?", (new_username,)
+            ).fetchone()
+            if exists:
+                return json_status(2)
+
+            conn.execute(
+                "UPDATE users SET username = ? WHERE user_id = ?",
+                (new_username, user_id)
+            )
+            conn.commit()
+            return json_status(1, jwt=make_jwt(new_username))
+
+        old_password = request.form.get("password", "")
+        new_password = request.form.get("new_password", "")
+
+        if hash_password(old_password, salt) != current_hash:
+            return json_status(2)
+
+        if not valid_password(new_password, token_username, first_name, last_name):
+            return json_status(2)
+
+        new_hash = hash_password(new_password, salt)
+        used_before = conn.execute(
+            """
+            SELECT 1 FROM password_history
+            WHERE user_id = ? AND password_hash = ?
+            """,
+            (user_id, new_hash)
+        ).fetchone()
+        if used_before:
+            return json_status(2)
+
+        conn.execute(
+            "UPDATE users SET password_hash = ? WHERE user_id = ?",
+            (new_hash, user_id)
+        )
+        conn.execute(
+            "INSERT INTO password_history (user_id, password_hash) VALUES (?, ?)",
+            (user_id, new_hash)
+        )
+        conn.commit()
+        return json_status(1)
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        return json_status(2)
+    finally:
+        conn.close()
 
 
 if __name__ == "__main__":

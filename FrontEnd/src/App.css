@@ -38,9 +38,28 @@ input {
 }
 
 .header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
   background-color: var(--card);
   border-bottom: 1px solid var(--border);
   padding: 16px 40px;
+}
+
+.logout-button {
+  padding: 8px 14px;
+  background-color: var(--input);
+  color: var(--text);
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.logout-button:hover {
+  background-color: #475569;
 }
 
 .header h1 {
