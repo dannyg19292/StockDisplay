@@ -114,7 +114,7 @@ def remove_from_watchlist(symbol):
     })
 
 
-@app.route('/login')
+@app.post('/login')
 def login():
 	username = request.form['username']
 	password = request.form['password']

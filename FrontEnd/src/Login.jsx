@@ -14,17 +14,39 @@ async function postForm(url, fields) {
   try {
     response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
       body: new URLSearchParams(fields)
     });
-  } catch {
-    throw new Error('Can\u2019t reach the server. Check your connection and try again.');
+  } catch (error) {
+    console.error('Fetch error:', error);
+    throw new Error('Cannot connect to Flask backend.');
   }
 
+  // Read the response as text so we can see exactly what Flask returned.
+  const responseText = await response.text();
+
+  console.log('Request URL:', url);
+  console.log('HTTP Status:', response.status);
+  console.log('Server Response:', responseText);
+
   try {
-    return await response.json();
-  } catch {
-    throw new Error('The server ran into a problem. Try again in a moment.');
+    const data = JSON.parse(responseText);
+
+    if (!response.ok) {
+      throw new Error(data.error || `Server error: ${response.status}`);
+    }
+
+    return data;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw new Error(
+        `Server returned non-JSON data (HTTP ${response.status}). Check the Flask terminal.`
+      );
+    }
+
+    throw error;
   }
 }
 
@@ -94,9 +116,32 @@ function Login({ onLogin }) {
     const firstName = form.firstName.trim();
     const lastName = form.lastName.trim();
     const username = form.username.trim();
+    const email = form.email.trim();
 
-    // Account created, so sign them straight in.
-    await logIn(username, password);
+    // Send account information to Flask.
+    const data = await postForm(CREATE_USER_URL, {
+        first_name: firstName,
+        last_name: lastName,
+        username: username,
+        email_address: email,
+        password: form.password
+    });
+
+    // Check whether account creation succeeded.
+    if (data.status !== 1) {
+    const errors = {
+      2: 'Username already exists.',
+      3: 'Email address already exists.',
+      4: 'Password does not meet the requirements.',
+      5: 'Please fill in all fields.',
+      6: 'Invalid email address.'
+    };
+
+    throw new Error(errors[data.status] || 'Could not create account.');
+  }
+
+    // Account successfully created. Log them in.
+    await logIn(username, form.password);
   }
 
   async function handleSubmit(event) {
