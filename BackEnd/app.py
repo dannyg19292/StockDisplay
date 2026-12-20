@@ -16,33 +16,18 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, db_name)
 SQL_PATH = os.path.join(BASE_DIR, sql_file)
 
-# def create_user_db():
-# 	conn = sqlite3.connect(db_name)
-	
-# 	with open(sql_file, 'r') as sql_startup:
-# 		init_db = sql_startup.read()
-# 	cursor = conn.cursor()
-# 	cursor.executescript(init_db)
-# 	conn.commit()
-# 	conn.close()
-# 	global db_flag
-# 	db_flag = True
-# 	return conn
 
 def get_user_db():
-	first = not os.path.exists(DB_PATH)
-	conn = sqlite3.connect(DB_PATH)
-	conn.row_factory = sqlite3.Row
-	try:
-		conn.execute("PRAGMA foreign_keys = ON")
-		if first:
-			with open(SQL_PATH, 'r') as f:
-				conn.executescript(f.read())
-			conn.commit()
-	except Exception:
-		conn.close()
-		raise
-	return conn
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        with open(SQL_PATH, "r") as f:
+            conn.executescript(f.read())
+    except Exception:
+        conn.close()
+        raise
+    return conn
 
 def get_token_username(token):
     payload = verify_jwt(token or "")
@@ -53,6 +38,19 @@ def get_token_username(token):
 
 def json_status(status, **extra):
 	return jsonify({"status": status, **extra})
+
+
+def current_user_id(conn):
+    header = request.headers.get("Authorization", "")
+    token = header[7:] if header.startswith("Bearer ") else ""
+    username = get_token_username(token)
+    if username is None:
+        return None
+    row = conn.execute(
+        "SELECT user_id FROM users WHERE username = ?", (username,)
+    ).fetchone()
+    return row["user_id"] if row else None
+
 
 @app.get("/")
 def index():
@@ -73,45 +71,56 @@ def stock_information(symbol):
 
 @app.route('/api/watchlist', methods=['GET'])
 def watchlist():
-    return jsonify({
-        "symbols": get_watchlist()
-    })
+    conn = get_user_db()
+    try:
+        user_id = current_user_id(conn)
+        if user_id is None:
+            return jsonify({"error": "Unauthorized"}), 401
+        return jsonify({"symbols": get_watchlist(conn, user_id)})
+    finally:
+        conn.close()
 
 @app.route('/api/watchlist', methods=['POST'])
 def add_to_watchlist():
-    data = request.get_json()
-
+    data = request.get_json(silent=True)
     if not data or not data.get('symbol'):
         return jsonify({"error": "Missing 'symbol' in request body"}), 400
 
     symbol = data['symbol'].upper()
-    if not re.match(r"^[A-Z]{1,5}$", symbol):
+    if not re.fullmatch(r"[A-Z]{1,5}", symbol):
         return jsonify({"error": "Invalid stock symbol"}), 400
 
-    current_symbols = get_watchlist()
-    if symbol in current_symbols:
-        return jsonify({"error": "Stock is already in your watchlist."}), 409
-
+    conn = get_user_db()
     try:
-        add_stock(symbol)
-
-    except sqlite3.IntegrityError:
-        return jsonify({"error": "Stock is already in your watchlist."}), 409
-
-    return jsonify({
-        "message": f"{symbol} added to watchlist.",
-        "symbols": get_watchlist()
-    }), 201
-
+        user_id = current_user_id(conn)
+        if user_id is None:
+            return jsonify({"error": "Unauthorized"}), 401
+        try:
+            add_stock(conn, user_id, symbol)
+        except sqlite3.IntegrityError:
+            return jsonify({"error": "Stock is already in your watchlist."}), 409
+        return jsonify({
+            "message": f"{symbol} added to watchlist.",
+            "symbols": get_watchlist(conn, user_id)
+        }), 201
+    finally:
+        conn.close()
 
 @app.route('/api/watchlist/<symbol>', methods=['DELETE'])
 def remove_from_watchlist(symbol):
     symbol = symbol.upper()
-    remove_stock(symbol)
-    return jsonify({
-        "message": f"{symbol} removed from watchlist.",
-        "symbols": get_watchlist()
-    })
+    conn = get_user_db()
+    try:
+        user_id = current_user_id(conn)
+        if user_id is None:
+            return jsonify({"error": "Unauthorized"}), 401
+        remove_stock(conn, user_id, symbol)
+        return jsonify({
+            "message": f"{symbol} removed from watchlist.",
+            "symbols": get_watchlist(conn, user_id)
+        })
+    finally: conn.close()
+
 
 
 @app.post('/login')
@@ -131,15 +140,19 @@ def login():
 	finally:
 		conn.close()
 
-@app.get("/clear")
+@app.delete("/clear")
 def clear():
-    # Destructive endpoint: available only when Flask debug mode is active.
-    if not app.debug:
-        return json_status(2), 404
+    conn = get_user_db()
+    try:
+        user_id = current_user_id(conn)
+        if user_id is None:
+            return json_status(2), 401
 
-    if os.path.exists(DB_PATH):
-        os.remove(DB_PATH)
-    return json_status(1)
+        conn.execute("DELETE FROM users WHERE user_id = ?", (user_id,))
+        conn.commit()
+        return json_status(1)
+    finally:
+        conn.close()
 
 
 @app.post("/create_user")
@@ -207,27 +220,6 @@ def create_user():
     finally:
         conn.close()
 
-# @app.route('/', methods=(['GET']))
-# def index():
-# 	conn = get_user_db()
-# 	cursor = conn.cursor()
-# 	cursor.execute("SELECT * FROM test;")
-# 	result = cursor.fetchall()
-# 	conn.close()
-
-# 	return result
-
-# @app.route('/test_get', methods=(['GET']))
-# def test_get():
-# 	result = request.args.get('numbers')
-
-# 	return result
-
-# @app.route('/test_post', methods=(['POST']))
-# def test_post():
-# 	result = request.form
-
-# 	return result
 
 @app.post("/view")
 def view():

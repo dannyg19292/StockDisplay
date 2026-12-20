@@ -23,7 +23,10 @@ ChartJS.register(
   Legend
 );
 
-function Dashboard({ onLogout }) {
+function Dashboard({ token, onLogout }) {
+  // Sent with every watchlist request so the backend knows which user this is.
+  const authHeaders = { Authorization: `Bearer ${token}` };
+
   const [symbol, setSymbol] = useState('');
   const [stockData, setStockData] = useState(null);
   const [error, setError] = useState('');
@@ -173,7 +176,9 @@ function Dashboard({ onLogout }) {
   useEffect(() => {
     async function loadWatchlist() {
       try {
-        const response = await fetch('/api/watchlist');
+        const response = await fetch('/api/watchlist', {
+          headers: authHeaders
+        });
         const data = await response.json();
 
         if (!response.ok) {
@@ -313,7 +318,8 @@ function Dashboard({ onLogout }) {
         method: 'POST',
 
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          ...authHeaders
         },
 
         body: JSON.stringify({
@@ -338,7 +344,8 @@ function Dashboard({ onLogout }) {
       setWatchlistError('');
 
       const response = await fetch(`/api/watchlist/${symbol}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: authHeaders
       });
 
       const data = await response.json();
@@ -591,44 +598,15 @@ function Dashboard({ onLogout }) {
   );
 }
 
-const TOKEN_KEY = 'stockdisplay_jwt';
-
-function readToken() {
-  try {
-    return localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
 function App() {
-  const [token, setToken] = useState(readToken);
-
-  function handleLogin(jwt) {
-    try {
-      localStorage.setItem(TOKEN_KEY, jwt);
-    } catch {
-      // Storage unavailable: the user stays logged in until they refresh.
-    }
-
-    setToken(jwt);
-  }
-
-  function handleLogout() {
-    try {
-      localStorage.removeItem(TOKEN_KEY);
-    } catch {
-      // Nothing to clean up.
-    }
-
-    setToken(null);
-  }
+  // Kept in memory only: closing or refreshing the page logs the user out.
+  const [token, setToken] = useState(null);
 
   if (!token) {
-    return <Login onLogin={handleLogin} />;
+    return <Login onLogin={setToken} />;
   }
 
-  return <Dashboard onLogout={handleLogout} />;
+  return <Dashboard token={token} onLogout={() => setToken(null)} />;
 }
 
 export default App;

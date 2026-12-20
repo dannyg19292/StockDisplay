@@ -1,46 +1,26 @@
-import sqlite3
-from pathlib import Path
 
-DB_PATH = Path(__file__).with_name("watchlist.db")
 
-def get_connection():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
-
-def initialize_database():
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS watchlist (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            symbol TEXT UNIQUE NOT NULL
-        )
-    ''')
-    conn.commit()
-    conn.close()
-
-def get_watchlist():
-    conn = get_connection()
-    rows = conn.execute("SELECT symbol FROM watchlist ORDER BY symbol").fetchall()
-    conn.close()
+def get_watchlist(conn, user_id):
+    rows = conn.execute(
+        "SELECT symbol FROM watchlist WHERE user_id = ? ORDER BY symbol",
+        (user_id,)
+    ).fetchall()
     return [row["symbol"] for row in rows]
 
-def add_stock(symbol):
-    conn = get_connection()
-    try:
-        conn.execute("INSERT INTO watchlist (symbol) VALUES (?)", (symbol,))
-        conn.commit()
-    except sqlite3.IntegrityError:
-        pass  # Ignore if the stock is already in the watchlist
-    finally:
-        conn.close()
 
-def remove_stock(symbol):
-    conn = get_connection()
-    conn.execute("DELETE FROM watchlist WHERE symbol = ?", (symbol,))
+def add_stock(conn, user_id, symbol):
+    # Raises sqlite3.IntegrityError if this user already has the symbol.
+    conn.execute(
+        "INSERT INTO watchlist (user_id, symbol) VALUES (?, ?)",
+        (user_id, symbol)
+    )
     conn.commit()
-    conn.close()
 
-initialize_database()
+
+def remove_stock(conn, user_id, symbol):
+    conn.execute(
+        "DELETE FROM watchlist WHERE user_id = ? AND symbol = ?",
+        (user_id, symbol)
+    )
+    conn.commit()
 

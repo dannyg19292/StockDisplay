@@ -5,6 +5,8 @@ import json
 import os
 import re
 from pathlib import Path
+from dotenv import load_dotenv
+from stockAPI import ROOT_DIR
 
 # user.py is in the Backend directory. Keep key.txt alongside this file.
 BASE_DIR = Path(__file__).resolve().parent
@@ -35,11 +37,9 @@ def hash_password(password, salt):
 
 
 def get_key():
-    key_path = BASE_DIR / "key.txt"
-    with key_path.open("r", encoding="utf-8") as key_file:
-        key = key_file.readline().strip()
-    if not key:
-        raise ValueError("JWT signing key is empty.")
+    ROOT_DIR = Path(__file__).resolve().parent.parent
+    load_dotenv(ROOT_DIR / ".env")
+    key = os.getenv("key_user")
     return key
 
 
@@ -94,3 +94,4 @@ def verify_jwt(token):
     except Exception:
         # Invalid token or missing key should fail authentication closed.
         return None
+
