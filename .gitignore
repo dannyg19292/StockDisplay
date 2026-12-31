@@ -85,3 +85,11 @@ node_modules/
 
 # Text files
 *.txt
+
+
+*.db
+node_modules/
+dist/
+__pycache__/
+venv/
+.venv/

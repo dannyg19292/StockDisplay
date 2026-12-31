@@ -174,6 +174,9 @@ function Dashboard({ token, onLogout }) {
   };
 
   useEffect(() => {
+    // Set by the cleanup below, so an outdated run is ignored.
+    let cancelled = false;
+
     async function loadWatchlist() {
       try {
         const response = await fetch('/api/watchlist', {
@@ -185,19 +188,30 @@ function Dashboard({ token, onLogout }) {
           throw new Error(data.error || 'Unable to load watchlist.');
         }
 
-        setWatchlist(data.symbols);
+        if (!cancelled) {
+          setWatchlist(data.symbols);
+        }
       } catch (error) {
-        setWatchlistError(error.message);
+        if (!cancelled) {
+          setWatchlistError(error.message);
+        }
       }
     }
 
     loadWatchlist();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+
     async function loadStockPrices() {
       if (watchlist.length === 0) {
         setWatchlistPrices({});
+        setIsWatchlistLoading(false);
         return;
       }
 
@@ -207,6 +221,14 @@ function Dashboard({ token, onLogout }) {
         const results = [];
 
         for (const symbol of watchlist) {
+          // Wait 1.2 seconds before every request, including the first.
+          await new Promise(resolve => setTimeout(resolve, 1200));
+
+          // Stop if a newer load has replaced this one.
+          if (cancelled) {
+            return;
+          }
+
           try {
             const response = await fetch(`/api/stock/${symbol}`);
             const data = await response.json();
@@ -259,22 +281,23 @@ function Dashboard({ token, onLogout }) {
               }
             ]);
           }
-
-          // Wait 1.2 seconds before requesting the next stock.
-          if (symbol !== watchlist[watchlist.length - 1]) {
-            await new Promise(resolve =>
-              setTimeout(resolve, 1200)
-            );
-          }
         }
 
-        setWatchlistPrices(Object.fromEntries(results));
+        if (!cancelled) {
+          setWatchlistPrices(Object.fromEntries(results));
+        }
       } finally {
-        setIsWatchlistLoading(false);
+        if (!cancelled) {
+          setIsWatchlistLoading(false);
+        }
       }
     }
 
     loadStockPrices();
+
+    return () => {
+      cancelled = true;
+    };
   }, [watchlist, watchlistRefresh]);
 
   async function searchStock() {

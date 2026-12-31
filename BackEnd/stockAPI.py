@@ -31,6 +31,3 @@ def get_stock_data(symbol):
 
     return data["Time Series (Daily)"]
 
-# stock_data = get_stock_data("AAPL")
-
-# print(stock_data)
