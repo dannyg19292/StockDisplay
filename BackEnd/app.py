@@ -7,7 +7,7 @@ from watchlist import get_watchlist, add_stock, remove_stock
 from flask import Flask, json, jsonify, request
 from stockAPI import get_stock_data
 from user import valid_password, hash_password, make_jwt, verify_jwt
-app = Flask(__name__)
+app = Flask(__name__, static_folder="dist", static_url_path="")
 
 
 db_name = "user.db"
@@ -54,7 +54,7 @@ def current_user_id(conn):
 
 @app.get("/")
 def index():
-    return jsonify({"message": "StockDisplay backend is running"})
+    return app.send_static_file("index.html")
 
 @app.route('/api/stock/<symbol>')
 def stock_information(symbol):

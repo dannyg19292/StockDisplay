@@ -26,8 +26,7 @@ def get_stock_data(symbol):
         raise ValueError(data["Error Message"])
 
     if "Time Series (Daily)" not in data:
-        raise ValueError(data.get("Note", data.get("Information",
-                                                  "Stock data unavailable")))
+        raise ValueError("Stock data unavailable. Please try again later.")
 
     return data["Time Series (Daily)"]
 
