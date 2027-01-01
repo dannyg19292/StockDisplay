@@ -28,6 +28,7 @@ Start the backend:
 cd BackEnd
 pip install -r requirements.txt
 python app.py
+
 In a second terminal, start the frontend:
 cd FrontEnd
 npm install
